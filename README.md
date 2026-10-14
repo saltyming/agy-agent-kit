@@ -1,0 +1,238 @@
+# agy-agent-kit
+
+An operating manual and rule set for the Antigravity CLI, `agy` (`AGENTS.md` plus rule files), the palette document system with its skills, and two shared MCP servers: `dispatch` (asynchronous execution by a coding agent, and second opinions from another model family) and `palette` (reads, checks and writes palette documents). One installer, `slate-setup`, installs all of it, registers the servers with `agy mcp add`, pre-approves their read tools and writes your preferences.
+
+This is agy-agent-kit 26.10.1 (contract 1), the kit's first release. Its rules, skills, templates and prefs templates are rendered from [`slate-agent-kit`](https://github.com/saltyming/slate-agent-kit), which also builds the servers and the installer; its release v26.10.1 provides the binaries; the four kits and the slate release share one version, `YY.MM.N`, and the contract number alone says whether an installed kit stays compatible. The Claude, Codex and Kimi kits are rendered from the same source and differ only where the harness does.
+
+## What's Inside
+
+### Manual and rules
+
+`AGENTS.md` is a set of numbered articles in six parts: each states one norm and the test that shows it was broken, is defined once and is cited by number (`§ 6`). The rule files hold only what the articles do not imply.
+
+| Part | Articles | What it says |
+|---|---|---|
+| **I Direction** | § 1–6 | You set scope, priority, trade-offs and what counts as done; the agent neither expands nor shrinks the scope nor swaps in an approach it prefers. You decide whether a turn is discussion or execution; a next step written in a document is a proposal. The whole approved scope is delivered, and a completion criterion only you can authorize (a push, a merge) is raised before work begins. Documents advise; your approval authorizes. Deferred scope and any deviation from an approved plan come back to you first. |
+| **II Autonomy** | § 7–9 | Under your direction the agent picks method, order and tools and judges whether consulting, dispatching or delegating is worth its cost; no article makes any of them mandatory on a condition. Consultation, dispatch and subagents each have a level. Changes hold for every platform and caller the code claims and fix the cause. |
+| **III State** | § 10–13 | No rollback on the agent's own initiative; "undo" reverses this session's edits with file edits, not git; your uncommitted changes are left alone; destructive git runs only when you name the command and see everything it affects. |
+| **IV Delegation** | § 14–15 | One writer per file; delegates are bound by every article and report instead of deviating. |
+| **V Verification and reporting** | § 16–17 | Verify before claiming completion; report failures as failures; a completion report opens with what remains. |
+| **VI Conduct** | § 18–21 | Formal register; plain wording without stock metaphors, fillers, flattery or self-praise; context usage is not a reason to stop; native memory holds only what has no other home (see `memory-triage` below). |
+
+Antigravity loads `~/.gemini/config/AGENTS.md` into every session, and every file in `~/.gemini/config/rules/` that opens with a YAML frontmatter block; the installer writes the manual there and each rule and prefs file with the block (`trigger: always_on`, a `description`) in front of its kit signature. A file in that folder without the block is ignored by Antigravity, so leave the first four lines of a prefs file as they are. `~/.gemini/config` is shared with the Antigravity application, so the same rules apply there. The rule files:
+
+- `agy-agent-kit--agy-surface.md`: what differs in Antigravity (see below), and the standing instruction: the manual settles the choices Antigravity leaves to you and changes nothing the harness reserves to itself.
+- `agy-agent-kit--task-execution.md`: the execution loop, undo and memory.
+- `agy-agent-kit--palette.md`: the palette document system.
+- `agy-agent-kit--delegation.md`: subagents and the other ways work leaves the session, with the Antigravity delegation surfaces.
+- `agy-agent-kit--models.md`: which model and effort a delegate, a dispatch step or a consultation runs on, with the models `agy models` lists.
+- `agy-agent-kit--git-workflow.md`: how your git preferences are read, asked for and recorded, and destructive git.
+- `agy-agent-kit--consult.md` and `agy-agent-kit--dispatch.md`: when consultation and dispatch are worth using, and how a run is waited on.
+
+The manual and rule files come to about 32 KB, under Antigravity's 24,000-byte limit per file and its shared token budget for always-on rules; skills load only when used.
+
+**Antigravity surface.** The servers are registered in `~/.gemini/config/mcp_config.json` and called through `call_mcp_tool`; the installer pre-approves `dispatch_consult`, `dispatch_status`, `dispatch_list`, `dispatch_logs`, `dispatch_backends` and the palette read tools as `mcp(<server>/<tool>)` rules in `~/.gemini/antigravity-cli/settings.json`, and every other tool asks you. Antigravity has no native advisor and no read-only subagent; `run_command` leaves a long command running in the background and notifies the session when it exits. Skills are installed under `~/.gemini/config/skills`. If a server is not registered, the agent says the tool surface is missing and does not pretend a call was made.
+
+### Action levels
+
+Consultation, dispatch and subagents spend your models, quota and time, so each has one level in its prefs file. Without a prefs file the level is `suggest`.
+
+| Level | The agent |
+|---|---|
+| `on-request` | Uses the surface only when you ask. |
+| `suggest` (default) | Proposes it in one line (what, where, how many, which model) and waits. |
+| `auto` | Judges the value, uses it, and states in one line how many, which model and why. |
+
+At every level the agent applies the same test first: could the result change a decision that is not yet made, is the user already doing that job, and is the cost in models, count, quota and time proportionate to what it can change. A current-turn instruction ("use dispatch", "no consultation") outranks the level. A default model in the prefs applies unless you name another for the turn.
+
+### palette
+
+palette is a project's document system. It is on only in a project that contains `_palette/`; `palette-init` creates it. In a project without `_palette/` the agent leaves palette alone, apart from one line offering it for work that spans several increments.
+
+| Family | Holds |
+|---|---|
+| backlog | Every work item and its status (`proposed`, `approved`, `in-phase-<N>`, `done`, `dropped`); the index of phases and deliverables. Status lives nowhere else. |
+| phase | Goal, reason, assumptions and exit criteria of the active increment. |
+| deliverable | One approved unit of the phase and its `Done when`. |
+| state | Decisions not yet written into a record, questions that block the active phase, discrepancies between sources; one line each. |
+| RFC / ADR | A decision, why it was made, and the evidence it relies on. |
+| changeset / staging | Accepted edits to maintained documents that the source does not implement yet; staging is generated from them. |
+| design / spec / principles / glossary | The maintained description of the system as the source implements it. |
+
+- **Layout.** `_palette/layout.rst` places each family either `internal` (`_palette/`, your personal record, git-ignored and never committed) or at a project path (committed with the change it describes). You choose the placement in `palette-init`.
+- **Documents advise, approval authorizes.** Where a document lives decides who sees it, not what it authorizes. palette never shrinks or defers approved scope; a narrower phase needs your approval and the naming of what moves to the backlog.
+- **No development-stage records.** No document keeps progress narrative (what ran when, which model, which batch) or instructions to a later session; version control and session transcripts hold that history. An earlier session's view is a dated `Proposal`.
+- **State is updated in place**, when a decision is made or a fact is verified, so a session that ends at any point leaves the documents true.
+- **Resume.** A new session reads state within a budget, reports the lint result, where things stand, the open questions and a proposal, then waits for your direction.
+- **Closing a phase** marks each item `done` with an outcome pointer or `dropped`, adds new problems as proposed items with your consent, and deletes the phase's files.
+- Documents are reStructuredText in a small house-style subset. The templates ship with the kit (`~/.gemini/config/skills/palette-init/templates/`) and through the palette server.
+
+| Skill | Use |
+|---|---|
+| `palette-init` | Set up palette in a project (intake, placement of each family, seeded backlog), or move an earlier palette project. |
+| `palette-resume` | Pick up a project at the start of a session. |
+| `palette-state` | Keep backlog, phase, deliverable and state current: decisions, questions, discrepancies, item status, opening and closing a phase. |
+| `palette-record` | Write an RFC or ADR with its evidence, maintain its changeset, promote the edits when the implementation lands. |
+| `palette-spec`, `palette-ux`, `palette-ui`, `palette-rules` | Pull-only: run only when you ask. Technical contracts and choices; screens and navigation; visual language; the project's own conventions. |
+
+The backlog, phase and deliverable cadence is inspired by [mano](https://github.com/ceceppa/mano) (MIT © 2026 ceceppa).
+
+### memory-triage and the memory invariant
+
+§ 21 puts native memory last: a fact goes to the code, a maintained document, a rule file or palette first. A correction that only concerns the current task is applied and not stored; a correction that is a rule is proposed to you as text for the project's instruction file or for this kit.
+
+In Antigravity the invariant applies to the agent's knowledge items and to any memory file it writes. The `memory-triage` skill, shared with the other kits, proposes memory by memory whether to keep, promote, revise, merge or delete it (or that a rule already covers it), each with a reason, and changes nothing until you choose.
+
+### Subagents on Antigravity
+
+`define_subagent` and `invoke_subagent` start write-capable delegates (a tools allowlist narrows what one may call, but Antigravity has no read-only kind); `manage_subagents` lists and stops them. A delegate runs on the model its definition names, else on the session's model; Antigravity has no subagent default-model setting, so the model in the subagent prefs is a value the agent passes to `define_subagent`. A read-only opinion goes through `dispatch_consult`. The agent does not simulate delegation with background `run_command` shells or nested `agy` calls. The subagent level in the prefs decides whether the agent starts subagents on its own, proposes them, or waits for you.
+
+### Consultation
+
+Asks another model family for a read-only opinion through the `dispatch` server. Antigravity has no built-in advisor, so `dispatch_consult` is the second-opinion surface: it runs OpenAI's codex CLI (default) or Anthropic's claude CLI, returns an id at once, and the reply is read with `dispatch_status`; `dispatch_backends` reports which CLIs are installed.
+
+- **Transcript auto-forwarded, redacted.** `text` passes through verbatim; `tool_use`, `tool_result` and `thinking` become placeholders, read from the harness's own session log when the consultation is submitted. 100 KB cap; `include_transcript=false` for decontextualised questions.
+- **Read-only, non-interactive.** Each backend can read files and grep the workspace itself but cannot edit files or run shells, and sees no MCP server of its own.
+- **Asynchronous.** The response carries a `wait` command line (`dispatch wait <id> --db <store>`) that exits when the run is terminal. In Antigravity the agent runs it with `run_command`, which returns within 10 s with the command still running and notifies the session when it exits. `dispatch_cancel` is the only way to stop a consultation. agy itself is not a consultation backend.
+- **Level and settings.** `agy-agent-kit--consult-prefs.md` holds the level, the backend, and the model, reasoning effort and model fallback chain for that backend. A transient failure retries the same question on the next model in the chain, as one logical call. A current-turn instruction that names a backend ("ask codex", "no consultation") outranks the level.
+- **When it pays.** A decision that is still open: an architecture or public-contract choice other code will build on, concurrency or invariants, security-sensitive code, a diagnosis the evidence does not settle. Not while you are reviewing with the agent and waiting for its own answer, when the decision is made, or for a routine question. Every call spends third-party quota, so it is one focused question per call.
+
+### dispatch: external execution
+
+Hands a self-contained, write-capable execution step to a coding agent (codex, opencode, claude or agy) that runs headless in the background. Where a consultation asks for an opinion, an execution entrusts work; both are runs of the same server.
+
+- **Async submit, wait, cancel.** `dispatch_submit` returns a task id and a `wait` command line immediately and runs the backend detached (`codex exec`, or a short-lived local `opencode serve`); `dispatch_status` and `dispatch_list` track it; `dispatch_cancel` stops a run, or a whole `plan_id`, by killing its process group; `dispatch_backends` reports which backends are installed.
+- **Watch and steer.** `dispatch_logs` shows a curated live timeline (codex rollout logs or dispatch-owned OpenCode event JSONL, noise filtered, paged by line range). `dispatch_steer` interrupts a run and resumes the same backend session with a new instruction, keeping its context and the files it already wrote, as a linked follow-up task.
+- **Structured task spec.** Objective, target files, constraints and acceptance, plus free context, rendered deterministically into the backend prompt and stored for audit.
+- **Persistent state.** A SQLite `dispatch.db`; statuses `queued`, `running`, `succeeded`, `failed`, `cancelled`, `interrupted`. At start, tasks stranded by a dead server are marked `interrupted` without touching a peer session's live runs.
+- **Server-enforced guards.** The working directory must resolve inside the project root or a root you gave with `--roots`; the `danger-full-access` sandbox is blocked unless the server is started with `DISPATCH_ALLOW_DANGER=1`; one active run per directory unless `allow_concurrent`. Codex uses its CLI sandbox; OpenCode uses its permission rules plus dispatch's directory guard, not an OS sandbox; agy runs with permissions skipped under the agent guard and, at the workspace-write level, its terminal sandbox. Rejections return a structured `{error:{code,message}}`.
+- **Level and settings.** `agy-agent-kit--dispatch-prefs.md` holds the level, backend, model, reasoning effort and model fallback chain. Dispatch fits isolated mechanical edits, long verify-and-fix loops, large well-scoped sweeps and independent plan steps with clear target files and acceptance criteria. It does not fit an open product question, edits that overlap your own uncommitted changes, work that needs close interactive judgment, or anything that cannot be written as one self-contained spec.
+- **Waiting.** No notification arrives from the server: the agent runs the returned `wait` command with the harness's background means and comes back when it exits. In Antigravity the agent runs it with `run_command`, which returns within 10 s with the command still running and notifies the session when it exits. An execution is done only when `dispatch_status` shows `succeeded` and the result is reviewed.
+
+- **agy as a backend.** `backend: agy` runs the Antigravity CLI headless: the prompt travels on stdin as a stream-json event, the result is read from the `result` event, a tool agy auto-denied appears in `denied_actions` (a run with no reply fails naming them; a reply with denials carries a note), and the run's identity is agy's conversation id, which `dispatch_logs` and `dispatch_steer` use.
+
+### palette server
+
+Reads, checks and writes the palette documents of one project, so structure and cross-file consistency are kept by code. It embeds the document templates and derives its checks from them.
+
+- **Read tools** (read-only annotation): `palette_status`, `palette_lint`, `palette_layout`, `palette_template`.
+- **Write tools**: `palette_init`, `palette_layout_set`, `palette_backlog_add`, `palette_backlog_update`, `palette_phase_open`, `palette_deliverable_create`, `palette_deliverable_update`, `palette_phase_close`, `palette_state_record`, `palette_state_resolve`, `palette_record_create`, `palette_record_update`, `palette_changeset_edit`, `palette_changeset_promote`. Each takes an optional `dry_run` and returns the diff. Each changes every affected file or none: it writes temporary files and renames them into place, regenerates the indexes and staging it affects, lints what it touched, and refuses a result that would contain an error. It changes only the lines its operation concerns; a file it cannot parse is reported and never rewritten. Write tools stay under Antigravity's approval.
+- **Lint** (`P001` to `P017`) checks the RST subset, structure, identity, links, relations, changesets, generated files, status placement, development-stage wording, size budgets, layout, backlog consistency, the fields only the server writes, stray files, acceptance times and the structure of the `list-table` and `code-block` directives that records and maintained documents may use.
+- **Project scope.** Every tool takes the project's absolute path, accepted only inside the server's project root or a root you gave with `--roots`.
+- **Command line**: `palette check <project>` prints the findings and exits 1 on an error, for CI.
+
+Without the server, the agent edits by hand from the templates, and the next resume's lint reports what drifted.
+
+### Preferences
+
+Five user-owned files in `~/.gemini/config/rules/`, loaded with the rules through their frontmatter block; you edit a value without reinstalling and it applies from the next session.
+
+| File | Sets | Installed default |
+|---|---|---|
+| `agy-agent-kit--consult-prefs.md` | Level; backend (`codex` or `claude`); model, reasoning effort and model fallback for the chosen backend | `suggest`, `codex` |
+| `agy-agent-kit--dispatch-prefs.md` | Level; backend (`codex`, `opencode`, `claude`, `agy`); model; reasoning effort; model fallback | `suggest`, `codex` |
+| `agy-agent-kit--subagent-prefs.md` | Level; default model (a value the agent passes to `define_subagent`); reasoning effort | `suggest`, blank |
+| `agy-agent-kit--git-prefs.md` | Commit signing, model attribution, commit message format, PR body format, branch naming | `unset`: the agent asks at first need and records the answer |
+| `agy-agent-kit--comment-prefs.md` | File headers, comment language, doc comments | `repository`: the repository's own convention decides |
+
+Each file starts with a `agy-agent-kit-custom:` signature, so upgrade and uninstall keep it. A setting is a `##` heading followed by one bold value line; the installer changes only that value line and leaves your notes and any "Repository overrides" lines alone. You can edit a value by hand at any time. When a repository's own convention differs from a git or comment value, the agent asks which to follow there and records the answer.
+
+Antigravity has no subagent default-model setting, so the subagent prefs write nothing into its configuration. The only native configuration the installer edits is the `permissions.allow` array in `~/.gemini/antigravity-cli/settings.json`, where it adds the nine `mcp(<server>/<tool>)` rules above and removes exactly those at uninstall; your own entries and every other key are kept.
+
+## Installation
+
+**macOS / Linux**
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/saltyming/agy-agent-kit/main/install.sh | sh
+# other commands and options go after "sh -s --":
+curl -fsSL https://raw.githubusercontent.com/saltyming/agy-agent-kit/main/install.sh | sh -s -- configure
+curl -fsSL https://raw.githubusercontent.com/saltyming/agy-agent-kit/main/install.sh | sh -s -- uninstall
+```
+
+**Windows (PowerShell)**
+
+```powershell
+irm https://raw.githubusercontent.com/saltyming/agy-agent-kit/main/install.ps1 | iex
+# to pass a command or options, download the script and run it:
+irm https://raw.githubusercontent.com/saltyming/agy-agent-kit/main/install.ps1 -OutFile install.ps1
+.\install.ps1 configure
+```
+
+The entry point downloads the prebuilt `slate-setup` for your platform from slate release v26.10.1, verifies its checksum, and runs it on the kit's payload. `slate-setup` performs every step, with the same code on Linux, macOS and Windows.
+
+| Command | Does |
+|---|---|
+| `install` (default) | Full install or reinstall. |
+| `configure` | Prefs, custom rules, native configuration and server registration only. |
+| `uninstall` | Reverses what install recorded. `--uninstall` still works. |
+
+| Option | Meaning |
+|---|---|
+| `--binaries prebuilt\|build\|skip` | `prebuilt` (default) downloads `dispatch` and `palette`, and on Linux and macOS `agent-guard`, from the slate release, checked against `checksums.txt` (if release v26.10.1 does not exist it uses the latest and says so). `build` runs `cargo build --release` in `--slate-dir` and needs Rust. `skip` installs no binaries and registers no servers. `--skip-mcp` still works. |
+| `--slate-dir <dir>` | The slate checkout to build from. |
+| `--roots <paths>` | Extra roots dispatch and palette may work in beyond the project they are started in, as an OS path list. When it is not given, the `DISPATCH_ROOTS` environment variable is used. |
+| `--set <key>=<value>` | Pre-answers a prefs question; repeatable. Keys are `<file>.<key>`, for example `consult.level=auto` or `git.signing=no-gpg-sign`. |
+| `--custom-rules <dir\|none>` | A folder of your own `*.md` rule files to install (or `none`). |
+| `--yes` | Takes the current or default value for every question. |
+| `--dry-run` | Prints the summary and exits. |
+| `--home <dir>` | Must be `~/.gemini` (`%USERPROFILE%\.gemini` on Windows): Antigravity has no home override, so to install elsewhere set `HOME` for the whole run. |
+| `--bin-dir <dir>` | Binary folder. Default: `~/.local/bin` (`%USERPROFILE%\.local\bin` on Windows). |
+| `--ref <ref>` | `install.sh` only: the branch or tag of this repository to fetch for the one-line command. Default: `main`. |
+
+### What a run does
+
+Every run has the same shape: detect, ask, summarize and confirm, apply, report. Nothing changes before you confirm.
+
+1. **Detect** `~/.gemini`, the installed kit version and your prefs files.
+2. **Ask**: binaries mode, extra roots, each prefs file, and an optional folder of custom rules. Every answer is validated against the allowed values and asked again if it is invalid. Only relevant questions are asked (a backend's model and effort only for the backend you chose). An existing prefs file is kept unless you choose to reconfigure it. Prompts read from the terminal even when the script is piped; without a terminal, or with `--yes`, every question takes its current or default value.
+3. **Summarize and confirm**: every file to write or back up, every registration, and every configuration key with its old and new value.
+4. **Apply**: binaries, the manual, rules and skills, prefs files and custom rules, the `agy mcp add` registrations, and the `settings.json` edit.
+5. **Report** the installed paths and that Antigravity needs a restart.
+
+What it writes: `~/.gemini/config/AGENTS.md`, the rule and prefs files in `~/.gemini/config/rules/`, `~/.gemini/config/skills/`, `dispatch` and `palette` in the binary folder (with `agent-guard`, the executable dispatch starts its backends through, beside them on Linux and macOS), the two server entries in `~/.gemini/config/mcp_config.json` through `agy mcp add`, the nine approval rules in `~/.gemini/antigravity-cli/settings.json`, and under `~/.gemini/slate-agent-kit/` the manifest listing every file, backup, configuration key with its previous value and registration, plus the servers' state. Kit-managed Markdown files carry `<!-- slate-agent-kit:common -->` or `<!-- agy-agent-kit -->` on the first line after the frontmatter block. An existing `config/AGENTS.md` that is not kit-managed is copied to `AGENTS.md.bak-<UTC timestamp>` first. Each `*.md` in a custom rules folder is copied into `rules/` as `agy-agent-kit--<name>.md`, given the frontmatter block if it has none, and signed as yours; a file that would replace a kit-managed one is refused.
+
+### Upgrading
+
+Run the same install command over an earlier release. Kit-managed files are replaced, user-owned files (`-custom:` signatures) are kept, and a prefs file is migrated only after you confirm it; the old file is copied to `<file>.bak-<UTC timestamp>` first. This is the kit's first release, so there is nothing earlier to migrate yet.
+
+### Uninstall
+
+`uninstall` removes the kit-managed files and folders the manifest lists after checking their signatures. It lists your `-custom:` files (prefs, custom rules) and keeps them unless you choose to remove them. It unregisters the servers with `agy mcp remove`. It restores each configuration key it edited to its previous value, or removes the key if it did not exist, only while the current value is still the one the installer wrote; otherwise it reports the key and leaves it. A binary is removed only when no other kit's manifest lists it.
+
+### From a clone
+
+```sh
+git clone https://github.com/saltyming/agy-agent-kit && cd agy-agent-kit
+make install      # install from dist/
+make configure    # prefs, custom rules, native configuration, server registration
+make uninstall
+make help
+make install ARGS="--binaries build --slate-dir ../slate-agent-kit"   # options go in ARGS
+```
+
+### Requirements
+
+- Linux, macOS or Windows. Rust is needed only for `--binaries build`.
+- The [Antigravity CLI](https://antigravity.google) (`agy`), signed in.
+- The backend CLIs, installed separately (the servers only wrap them): [codex](https://github.com/openai/codex), [Claude Code](https://claude.com/claude-code), [OpenCode](https://opencode.ai/docs/cli/) and `agy` itself for dispatch; codex and Claude Code for consultation. `dispatch_backends` reports which are present; a missing one is reported as unavailable, not as an error.
+
+## Kit Layout
+
+```
+dist/                  the payload slate-setup installs (rendered; do not edit)
+  kit.toml             descriptor: kit, harness, versions, files, servers
+  AGENTS.md            the manual
+  rules/               rule files, each with the frontmatter Antigravity's rules folder requires
+  skills/              palette-* and memory-triage; palette templates in skills/palette-init/templates/
+  prefs/               prefs templates
+install.sh, install.ps1, Makefile   entry points (rendered): fetch slate-setup and run it
+AGENTS.md              instructions for maintaining this repository (not installed)
+README.md, CHANGELOG.md, LICENSE.md   maintained here
+```
+
+This repository is a rendered kit. To change the rules, skills, templates or entry points, edit the sources in slate-agent-kit (`shared/`, `adapters/agy/`, `tooling/kit-scripts/`), render with `tooling/render-kit.sh agy`, and run `tooling/validate.sh`; do not edit `dist/` or summarize rules by hand.
+
+## License
+
+[MIT](LICENSE.md) © 2026 Hamin Sung.
