@@ -2,7 +2,7 @@
 
 An operating manual and rule set for the Antigravity CLI, `agy` (`AGENTS.md` plus rule files), the palette document system with its skills, and two shared MCP servers: `dispatch` (asynchronous execution by a coding agent, and second opinions from another model family) and `palette` (reads, checks and writes palette documents). One installer, `slate-setup`, installs all of it, registers the servers with `agy mcp add`, pre-approves their read tools and writes your preferences.
 
-This is agy-agent-kit 26.12.1 (contract 1). Its rules, skills, templates and prefs templates are rendered from [`slate-agent-kit`](https://github.com/saltyming/slate-agent-kit), which also builds the servers and the installer; its release v26.12.1 provides the binaries; the four kits and the slate release share one version, `YY.MM.N`, and the contract number alone says whether an installed kit stays compatible. The Claude, Codex and Kimi kits are rendered from the same source and differ only where the harness does.
+This is agy-agent-kit 26.12.2 (contract 1). Its rules, skills, templates and prefs templates are rendered from [`slate-agent-kit`](https://github.com/saltyming/slate-agent-kit), which also builds the servers and the installer; its release v26.12.2 provides the binaries; the four kits and the slate release share one version, `YY.MM.N`, and the contract number alone says whether an installed kit stays compatible. The Claude, Codex and Kimi kits are rendered from the same source and differ only where the harness does.
 
 ## What's Inside
 
@@ -31,7 +31,7 @@ Antigravity loads `~/.gemini/config/AGENTS.md` into every session, and every fil
 
 The manual and rule files come to about 32 KB, under Antigravity's 24,000-byte limit per file and its shared token budget for always-on rules; skills load only when used.
 
-**Antigravity surface.** The servers are registered in `~/.gemini/config/mcp_config.json` and called through `call_mcp_tool`; the installer pre-approves `dispatch_consult`, `dispatch_status`, `dispatch_list`, `dispatch_logs`, `dispatch_backends` and the palette read tools as `mcp(<server>/<tool>)` rules in `~/.gemini/antigravity-cli/settings.json`, and every other tool asks you. Antigravity has no native advisor and no read-only subagent; `run_command` leaves a long command running in the background and notifies the session when it exits. Skills are installed under `~/.gemini/config/skills`. If a server is not registered, the agent says the tool surface is missing and does not pretend a call was made.
+**Antigravity surface.** The servers are registered as `slate-dispatch` and `palette` in `~/.gemini/config/mcp_config.json` and called through `call_mcp_tool`; the installer pre-approves `dispatch_consult`, `dispatch_status`, `dispatch_list`, `dispatch_logs`, `dispatch_backends` and the palette read tools as `mcp(<server>/<tool>)` rules in `~/.gemini/antigravity-cli/settings.json`, and every other tool asks you. Antigravity has no native advisor and no read-only subagent; `run_command` leaves a long command running in the background and notifies the session when it exits. Skills are installed under `~/.gemini/config/skills`. If a server is not registered, the agent says the tool surface is missing and does not pretend a call was made.
 
 ### Action levels
 
@@ -159,7 +159,7 @@ irm https://raw.githubusercontent.com/saltyming/agy-agent-kit/main/install.ps1 -
 .\install.ps1 configure
 ```
 
-The entry point downloads the prebuilt `slate-setup` for your platform from slate release v26.12.1, verifies its checksum, and runs it on the kit's payload. `slate-setup` performs every step, with the same code on Linux, macOS and Windows.
+The entry point downloads the prebuilt `slate-setup` for your platform from slate release v26.12.2, verifies its checksum, and runs it on the kit's payload. `slate-setup` performs every step, with the same code on Linux, macOS and Windows.
 
 | Command | Does |
 |---|---|
@@ -169,7 +169,7 @@ The entry point downloads the prebuilt `slate-setup` for your platform from slat
 
 | Option | Meaning |
 |---|---|
-| `--binaries prebuilt\|build\|skip` | `prebuilt` (default) downloads `dispatch` and `palette`, and on Linux and macOS `agent-guard`, from the slate release, checked against `checksums.txt` (if release v26.12.1 does not exist it uses the latest and says so). `build` builds them in `--slate-dir` with cargo, palette through the checkout's `shared/palette` submodule (`git submodule update --init` first), and needs Rust. `skip` installs no binaries and registers no servers. `--skip-mcp` still works. |
+| `--binaries prebuilt\|build\|skip` | `prebuilt` (default) downloads `dispatch` and `palette`, and on Linux and macOS `agent-guard`, from the slate release, checked against `checksums.txt` (if release v26.12.2 does not exist it uses the latest and says so). `build` builds them in `--slate-dir` with cargo, palette through the checkout's `shared/palette` submodule (`git submodule update --init` first), and needs Rust. `skip` installs no binaries and registers no servers. `--skip-mcp` still works. |
 | `--slate-dir <dir>` | The slate checkout to build from. |
 | `--roots <paths>` | Extra roots dispatch and palette may work in beyond the project they are started in, as an OS path list. When it is not given, the `DISPATCH_ROOTS` environment variable is used. |
 | `--set <key>=<value>` | Pre-answers a prefs question; repeatable. Keys are `<file>.<key>`, for example `consult.level=auto` or `git.signing=no-gpg-sign`. |
@@ -187,14 +187,14 @@ Every run has the same shape: detect, ask, summarize and confirm, apply, report.
 1. **Detect** `~/.gemini`, the installed kit version and your prefs files.
 2. **Ask**: binaries mode, extra roots, each prefs file, and an optional folder of custom rules. Every answer is validated against the allowed values and asked again if it is invalid. Only relevant questions are asked (a backend's model and effort only for the backend you chose). An existing prefs file is kept unless you choose to reconfigure it. Prompts read from the terminal even when the script is piped; without a terminal, or with `--yes`, every question takes its current or default value.
 3. **Summarize and confirm**: every file to write or back up, every registration, and every configuration key with its old and new value.
-4. **Apply**: binaries, the manual, rules and skills, prefs files and custom rules, the `agy mcp add` registrations, and the `settings.json` edit.
+4. **Apply**: binaries, the manual, rules and skills, prefs files and custom rules, the `agy mcp add` registrations (`slate-dispatch` and `palette`), and the `settings.json` edit.
 5. **Report** the installed paths and that Antigravity needs a restart.
 
 What it writes: `~/.gemini/config/AGENTS.md`, the rule and prefs files in `~/.gemini/config/rules/`, `~/.gemini/config/skills/`, `dispatch` and `palette` in the binary folder (with `agent-guard`, the executable dispatch starts its backends through, beside them on Linux and macOS), the two server entries in `~/.gemini/config/mcp_config.json` through `agy mcp add`, the nine approval rules in `~/.gemini/antigravity-cli/settings.json`, and under `~/.gemini/slate-agent-kit/` the manifest listing every file, backup, configuration key with its previous value and registration, plus the servers' state. Kit-managed Markdown files carry `<!-- slate-agent-kit:common -->` or `<!-- agy-agent-kit -->` on the first line after the frontmatter block. An existing `config/AGENTS.md` that is not kit-managed is copied to `AGENTS.md.bak-<UTC timestamp>` first. Each `*.md` in a custom rules folder is copied into `rules/` as `agy-agent-kit--<name>.md`, given the frontmatter block if it has none, and signed as yours; a file that would replace a kit-managed one is refused.
 
 ### Upgrading
 
-Run the same install command over an earlier release. Kit-managed files are replaced, user-owned files (`-custom:` signatures) are kept, and a prefs file is migrated only after you confirm it; the old file is copied to `<file>.bak-<UTC timestamp>` first. This is the kit's first release, so there is nothing earlier to migrate yet.
+Run the same install command over an earlier release. Kit-managed files are replaced, user-owned files (`-custom:` signatures) are kept, and a prefs file is migrated only after you confirm it; the old file is copied to `<file>.bak-<UTC timestamp>` first. Over a release before 26.12.2 the dispatch server is registered again as `slate-dispatch`, because the Claude desktop app keeps the name `dispatch` for its own feature and never starts a server registered under it: the `agy mcp` registration `dispatch` and the `mcp(dispatch/<tool>)` approvals written for it are removed, and the `dispatch` binary stays. References of your own to the old tool names are not changed.
 
 ### Uninstall
 
